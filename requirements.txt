@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+chromadb
+python-dotenv
+httpx
+lxml
+tqdm
