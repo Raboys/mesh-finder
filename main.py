@@ -42,7 +42,9 @@ class PubMedRateLimiter:
             async with self.lock:
                 now = time.monotonic()
                 elapsed = now - self.last_refill
-                self.tokens = min(self.per_second, self.tokens + elapsed * self.per_second)
+                self.tokens = min(
+                    self.per_second, self.tokens + elapsed * self.per_second
+                )
                 self.last_refill = now
                 if self.tokens >= 1:
                     self.tokens -= 1
@@ -95,7 +97,9 @@ async def fetch_pubmed_count(client: httpx.AsyncClient, term_query: str) -> int:
     return -1
 
 
-async def fetch_counts_batched(client: httpx.AsyncClient, queries: list[str]) -> list[int]:
+async def fetch_counts_batched(
+    client: httpx.AsyncClient, queries: list[str]
+) -> list[int]:
     """Fetch all counts with proper rate limiting."""
     tasks = [fetch_pubmed_count(client, q) for q in queries]
     return await asyncio.gather(*tasks)
@@ -151,18 +155,36 @@ async def search(req: SearchRequest):
     items = []
     n = len(metas)
     for i, meta in enumerate(metas):
-        score = round(1 - distances[i] / 2, 4)
+        similarity = round(1 - distances[i] / 2, 4)
         solo = all_counts[i]
         combo = all_counts[n + i] if builder_prefix else -1
-        items.append({
-            "name": meta["name"],
-            "ui": meta["ui"],
-            "pubmed_url": f"https://pubmed.ncbi.nlm.nih.gov/?term={quote(meta['name'])}[MeSH]",
-            "scope": meta.get("scope", ""),
-            "score": score,
-            "paper_count": solo,
-            "combo_count": combo,
-        })
+
+        # Re-rank por combinación cuando hay builder activo
+        # Score = combinación de similarity + relevancia de combinación
+        if builder_prefix and combo > 0:
+            # Normalizar combo con log para evitar skew por términos muy populares
+            import math
+
+            combo_log = math.log(combo + 1)
+            max_combo_log = math.log(max(all_counts[n:]) + 1) if n > 0 else 1
+            combo_factor = combo_log / max_combo_log if max_combo_log > 0 else 0
+            # Pesar más la combinación (70%) que similarity pura (30%)
+            score = round(0.3 * similarity + 0.7 * combo_factor, 4)
+        else:
+            score = similarity
+
+        items.append(
+            {
+                "name": meta["name"],
+                "ui": meta["ui"],
+                "pubmed_url": f"https://pubmed.ncbi.nlm.nih.gov/?term={quote(meta['name'])}[MeSH]",
+                "scope": meta.get("scope", ""),
+                "score": score,
+                "similarity": similarity,
+                "paper_count": solo,
+                "combo_count": combo,
+            }
+        )
 
     return items
 

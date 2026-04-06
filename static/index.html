@@ -236,6 +236,15 @@
             background: rgba(34,197,94,0.12);
             color: #4ade80;
         }
+        .sim-label {
+            font-size: 0.65rem;
+            color: #666;
+        }
+        .combo-label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #fbbf24;
+        }
         .btn-add {
             font-size: 0.73rem;
             font-weight: 600;
@@ -548,6 +557,7 @@
 
                 items.forEach((item, i) => {
                     const pct = Math.round(item.score * 100);
+                    const simPct = item.similarity ? Math.round(item.similarity * 100) : null;
                     const highClass = pct >= 75 ? ' high' : '';
                     const inBuilder = builderItems.some(b => b.ui === item.ui);
                     const scopeText = item.scope ? formatScope(item.scope) : '';
@@ -560,6 +570,9 @@
                     const comboHtml = (hasBuilder && item.combo_count >= 0)
                         ? `<span class="combo-count">\u2229 ${fmtCount(item.combo_count)} papers</span>`
                         : '';
+                    const scoreLabel = (hasBuilder && simPct !== null)
+                        ? `<span class="sim-label">sim: ${simPct}%</span> &rarr; <span class="combo-label">${pct}%</span>`
+                        : `${pct}%`;
 
                     const card = document.createElement('div');
                     card.className = 'result-card' + (inBuilder ? ' in-builder' : '');
@@ -578,7 +591,7 @@
                             <span class="meta-sep">&middot;</span>
                             ${countLabel ? `<span class="paper-count">${countLabel}</span>` : ''}
                             ${comboHtml}
-                            <span class="score-pill${highClass}">${pct}%</span>
+                            <span class="score-pill${highClass}">${scoreLabel}</span>
                             <button class="btn-add${inBuilder ? ' added' : ''}" onclick="toggleBuilder('${esc(item.ui)}','${esc(item.name)}',this)" data-ui="${esc(item.ui)}">
                                 ${inBuilder ? 'Combinado \u2713' : '+ Combinar'}
                             </button>
